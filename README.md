@@ -4,7 +4,7 @@ HireWise AI is a full-stack candidate screening and recruitment automation web a
 
 ## Live Application
 
-- **Live Frontend URL**: https://ais-pre-w7fwzzbruzdqvwiul4juy3-1002518818738.asia-east1.run.app
+- **Live Frontend URL**: https://hirewise-ai-6248.ai.studio/
 
 > **Note**: When testing from a fresh account, sign in with Google and click **Load sample workspace** on the Overview screen to populate starter job descriptions and candidate profiles.
 
