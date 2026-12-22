@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Recruiter workspace preferences and identity metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "blindScreeningDefault": { "type": "boolean" },
+        "defaultSkillsWeight": { "type": "number" },
+        "defaultExperienceWeight": { "type": "number" },
+        "defaultEducationWeight": { "type": "number" },
+        "defaultDomainWeight": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "blindScreeningDefault", "defaultSkillsWeight", "defaultExperienceWeight", "defaultEducationWeight", "defaultDomainWeight", "createdAt", "updatedAt"]
+    },
+    "JobDescription": {
+      "title": "JobDescription",
+      "description": "Job opening with requirements, skills, and rubric weights.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employmentType": { "type": "string", "enum": ["Full-time", "Part-time", "Contract", "Internship"] },
+        "experienceMin": { "type": "number" },
+        "experienceMax": { "type": "number" },
+        "educationRequirement": { "type": "string", "maxLength": 300 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 8000 },
+        "requiredSkills": { "type": "array" },
+        "preferredSkills": { "type": "array" },
+        "weights": { "type": "object" },
+        "status": { "type": "string", "enum": ["open", "paused", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "department", "location", "employmentType", "experienceMin", "experienceMax", "educationRequirement", "description", "requiredSkills", "preferredSkills", "weights", "status", "createdAt", "updatedAt"]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Parsed candidate resume profile and recruiter shortlisting status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 140 },
+        "headline": { "type": "string", "maxLength": 240 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "yearsExperience": { "type": "number" },
+        "sourceFileName": { "type": "string", "maxLength": 240 },
+        "sourceFormat": { "type": "string", "enum": ["pdf", "docx", "text"] },
+        "skills": { "type": "array" },
+        "education": { "type": "array" },
+        "experience": { "type": "array" },
+        "certifications": { "type": "array" },
+        "projects": { "type": "array" },
+        "extractionNotes": { "type": "string", "maxLength": 1000 },
+        "extractionCompleteness": { "type": "number" },
+        "rawTextPreview": { "type": "string", "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["new", "screened", "shortlisted", "interview", "rejected"] },
+        "recruiterDecision": { "type": "string", "enum": ["pending", "shortlist", "hold", "reject"] },
+        "recruiterNotes": { "type": "string", "maxLength": 2000 },
+        "overallScore": { "type": "number" },
+        "recommendationTier": { "type": "string", "enum": ["unscreened", "strong_fit", "moderate_fit", "partial_fit", "low_fit"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "jobId", "fullName", "email", "phone", "location", "headline", "summary", "yearsExperience", "sourceFileName", "sourceFormat", "skills", "education", "experience", "certifications", "projects", "extractionNotes", "extractionCompleteness", "rawTextPreview", "status", "recruiterDecision", "recruiterNotes", "overallScore", "recommendationTier", "createdAt", "updatedAt"]
+    },
+    "ScreeningResult": {
+      "title": "ScreeningResult",
+      "description": "Explainable AI agent screening evaluation for a candidate against a job description.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blindMode": { "type": "boolean" },
+        "overallScore": { "type": "number" },
+        "recommendation": { "type": "string", "enum": ["strong_fit", "moderate_fit", "partial_fit", "low_fit"] },
+        "executiveSummary": { "type": "string", "maxLength": 2500 },
+        "breakdown": { "type": "object" },
+        "matchedSkills": { "type": "array" },
+        "partialSkills": { "type": "array" },
+        "missingSkills": { "type": "array" },
+        "strengths": { "type": "array" },
+        "gaps": { "type": "array" },
+        "interviewQuestions": { "type": "array" },
+        "evidenceSnippets": { "type": "array" },
+        "fairnessAudit": { "type": "object" },
+        "agentTrace": { "type": "array" },
+        "modelName": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "jobId", "candidateId", "blindMode", "overallScore", "recommendation", "executiveSummary", "breakdown", "matchedSkills", "partialSkills", "missingSkills", "strengths", "gaps", "interviewQuestions", "evidenceSnippets", "fairnessAudit", "agentTrace", "modelName", "createdAt"]
+    },
+    "EvaluationRun": {
+      "title": "EvaluationRun",
+      "description": "Saved system evaluation and benchmark test run.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "suiteName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "passCount": { "type": "number" },
+        "totalCount": { "type": "number" },
+        "avgLatencyMs": { "type": "number" },
+        "consistencyScore": { "type": "number" },
+        "extractionAccuracy": { "type": "number" },
+        "results": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "suiteName", "passCount", "totalCount", "avgLatencyMs", "consistencyScore", "extractionAccuracy", "results", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private recruiter profile and workspace settings."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobDescription" },
+      "description": "Job openings managed by each recruiter."
+    },
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Parsed candidate resumes linked to a recruiter-owned job."
+    },
+    "/screenings/{screeningId}": {
+      "schema": { "$ref": "#/entities/ScreeningResult" },
+      "description": "Immutable AI screening agent evaluation snapshots."
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/EvaluationRun" },
+      "description": "Saved accuracy and consistency evaluation runs."
+    }
+  }
+}

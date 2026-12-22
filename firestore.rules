@@ -1,0 +1,355 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    function isMapList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is map);
+    }
+
+    function isWeightMap(w) {
+      return w is map
+        && w.keys().hasAll(['skills', 'experience', 'education', 'domainFit'])
+        && w.keys().hasOnly(['skills', 'experience', 'education', 'domainFit'])
+        && w.skills is number && w.skills >= 0 && w.skills <= 100
+        && w.experience is number && w.experience >= 0 && w.experience <= 100
+        && w.education is number && w.education >= 0 && w.education <= 100
+        && w.domainFit is number && w.domainFit >= 0 && w.domainFit <= 100
+        && (w.skills + w.experience + w.education + w.domainFit) == 100;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'blindScreeningDefault',
+          'defaultSkillsWeight', 'defaultExperienceWeight',
+          'defaultEducationWeight', 'defaultDomainWeight',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'blindScreeningDefault',
+          'defaultSkillsWeight', 'defaultExperienceWeight',
+          'defaultEducationWeight', 'defaultDomainWeight',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isStr(data.displayName, 1, 120)
+        && isStr(data.email, 3, 200)
+        && data.blindScreeningDefault is bool
+        && data.defaultSkillsWeight is number && data.defaultSkillsWeight >= 0 && data.defaultSkillsWeight <= 100
+        && data.defaultExperienceWeight is number && data.defaultExperienceWeight >= 0 && data.defaultExperienceWeight <= 100
+        && data.defaultEducationWeight is number && data.defaultEducationWeight >= 0 && data.defaultEducationWeight <= 100
+        && data.defaultDomainWeight is number && data.defaultDomainWeight >= 0 && data.defaultDomainWeight <= 100
+        && (data.defaultSkillsWeight + data.defaultExperienceWeight + data.defaultEducationWeight + data.defaultDomainWeight) == 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'department', 'location', 'employmentType',
+          'experienceMin', 'experienceMax', 'educationRequirement', 'description',
+          'requiredSkills', 'preferredSkills', 'weights', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'department', 'location', 'employmentType',
+          'experienceMin', 'experienceMax', 'educationRequirement', 'description',
+          'requiredSkills', 'preferredSkills', 'weights', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStr(data.title, 2, 160)
+        && isStr(data.department, 1, 100)
+        && isStr(data.location, 1, 120)
+        && data.employmentType in ['Full-time', 'Part-time', 'Contract', 'Internship']
+        && data.experienceMin is number && data.experienceMin >= 0 && data.experienceMin <= 40
+        && data.experienceMax is number && data.experienceMax >= data.experienceMin && data.experienceMax <= 40
+        && isStr(data.educationRequirement, 0, 300)
+        && isStr(data.description, 10, 8000)
+        && isStringList(data.requiredSkills, 25)
+        && isStringList(data.preferredSkills, 25)
+        && isWeightMap(data.weights)
+        && data.status in ['open', 'paused', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'jobId', 'fullName', 'email', 'phone', 'location', 'headline',
+          'summary', 'yearsExperience', 'sourceFileName', 'sourceFormat',
+          'skills', 'education', 'experience', 'certifications', 'projects',
+          'extractionNotes', 'extractionCompleteness', 'rawTextPreview',
+          'status', 'recruiterDecision', 'recruiterNotes',
+          'overallScore', 'recommendationTier', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'fullName', 'email', 'phone', 'location', 'headline',
+          'summary', 'yearsExperience', 'sourceFileName', 'sourceFormat',
+          'skills', 'education', 'experience', 'certifications', 'projects',
+          'extractionNotes', 'extractionCompleteness', 'rawTextPreview',
+          'status', 'recruiterDecision', 'recruiterNotes',
+          'overallScore', 'recommendationTier', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && isStr(data.fullName, 1, 140)
+        && isStr(data.email, 0, 200)
+        && isStr(data.phone, 0, 60)
+        && isStr(data.location, 0, 140)
+        && isStr(data.headline, 0, 240)
+        && isStr(data.summary, 0, 2000)
+        && data.yearsExperience is number && data.yearsExperience >= 0 && data.yearsExperience <= 60
+        && isStr(data.sourceFileName, 0, 240)
+        && data.sourceFormat in ['pdf', 'docx', 'text']
+        && isStringList(data.skills, 40)
+        && isMapList(data.education, 10)
+        && isMapList(data.experience, 15)
+        && isStringList(data.certifications, 15)
+        && isMapList(data.projects, 10)
+        && isStr(data.extractionNotes, 0, 1000)
+        && data.extractionCompleteness is number && data.extractionCompleteness >= 0 && data.extractionCompleteness <= 100
+        && isStr(data.rawTextPreview, 0, 8000)
+        && data.status in ['new', 'screened', 'shortlisted', 'interview', 'rejected']
+        && data.recruiterDecision in ['pending', 'shortlist', 'hold', 'reject']
+        && isStr(data.recruiterNotes, 0, 2000)
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.recommendationTier in ['unscreened', 'strong_fit', 'moderate_fit', 'partial_fit', 'low_fit']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBreakdown(b) {
+      return b is map
+        && b.keys().hasAll(['skillsScore', 'experienceScore', 'educationScore', 'domainFitScore'])
+        && b.keys().hasOnly(['skillsScore', 'experienceScore', 'educationScore', 'domainFitScore'])
+        && b.skillsScore is number && b.skillsScore >= 0 && b.skillsScore <= 100
+        && b.experienceScore is number && b.experienceScore >= 0 && b.experienceScore <= 100
+        && b.educationScore is number && b.educationScore >= 0 && b.educationScore <= 100
+        && b.domainFitScore is number && b.domainFitScore >= 0 && b.domainFitScore <= 100;
+    }
+
+    function isValidFairnessAudit(f) {
+      return f is map
+        && f.keys().hasAll(['piiRedacted', 'flags', 'auditSummary'])
+        && f.keys().hasOnly(['piiRedacted', 'flags', 'auditSummary'])
+        && f.piiRedacted is bool
+        && isStringList(f.flags, 10)
+        && isStr(f.auditSummary, 0, 1200);
+    }
+
+    function isValidScreening(data) {
+      return data.keys().hasAll([
+          'ownerId', 'jobId', 'candidateId', 'blindMode', 'overallScore',
+          'recommendation', 'executiveSummary', 'breakdown',
+          'matchedSkills', 'partialSkills', 'missingSkills',
+          'strengths', 'gaps', 'interviewQuestions', 'evidenceSnippets',
+          'fairnessAudit', 'agentTrace', 'modelName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'candidateId', 'blindMode', 'overallScore',
+          'recommendation', 'executiveSummary', 'breakdown',
+          'matchedSkills', 'partialSkills', 'missingSkills',
+          'strengths', 'gaps', 'interviewQuestions', 'evidenceSnippets',
+          'fairnessAudit', 'agentTrace', 'modelName', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && isValidId(data.candidateId)
+        && data.blindMode is bool
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.recommendation in ['strong_fit', 'moderate_fit', 'partial_fit', 'low_fit']
+        && isStr(data.executiveSummary, 1, 2500)
+        && isValidBreakdown(data.breakdown)
+        && isStringList(data.matchedSkills, 30)
+        && isStringList(data.partialSkills, 20)
+        && isStringList(data.missingSkills, 25)
+        && isStringList(data.strengths, 10)
+        && isStringList(data.gaps, 10)
+        && isStringList(data.interviewQuestions, 10)
+        && isStringList(data.evidenceSnippets, 10)
+        && isValidFairnessAudit(data.fairnessAudit)
+        && isMapList(data.agentTrace, 8)
+        && isStr(data.modelName, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEvaluation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'suiteName', 'passCount', 'totalCount',
+          'avgLatencyMs', 'consistencyScore', 'extractionAccuracy',
+          'results', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'suiteName', 'passCount', 'totalCount',
+          'avgLatencyMs', 'consistencyScore', 'extractionAccuracy',
+          'results', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isStr(data.suiteName, 2, 120)
+        && data.passCount is number && data.passCount >= 0 && data.passCount <= 100
+        && data.totalCount is number && data.totalCount >= 1 && data.totalCount <= 100
+        && data.passCount <= data.totalCount
+        && data.avgLatencyMs is number && data.avgLatencyMs >= 0 && data.avgLatencyMs <= 300000
+        && data.consistencyScore is number && data.consistencyScore >= 0 && data.consistencyScore <= 100
+        && data.extractionAccuracy is number && data.extractionAccuracy >= 0 && data.extractionAccuracy <= 100
+        && isMapList(data.results, 10)
+        && data.createdAt is timestamp;
+    }
+
+    // --- /users/{userId}: Private recruiter profile & PII isolation ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'blindScreeningDefault',
+          'defaultSkillsWeight', 'defaultExperienceWeight',
+          'defaultEducationWeight', 'defaultDomainWeight', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- /jobs/{jobId}: Job descriptions & rubric weights ---
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming())
+        && isOwner(existing().ownerId)
+        && existing().status != 'closed'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'department', 'location', 'employmentType',
+            'experienceMin', 'experienceMax', 'educationRequirement', 'description',
+            'requiredSkills', 'preferredSkills', 'weights', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(jobId) && isOwner(existing().ownerId);
+    }
+
+    // --- /candidates/{candidateId}: Parsed candidate resumes ---
+    match /candidates/{candidateId} {
+      allow get: if isValidId(candidateId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().jobId == existing().jobId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'recruiterDecision', 'recruiterNotes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'overallScore', 'recommendationTier', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'email', 'phone', 'location', 'headline', 'summary',
+            'yearsExperience', 'skills', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(candidateId) && isOwner(existing().ownerId);
+    }
+
+    // --- /screenings/{screeningId}: Append-only AI screening snapshots ---
+    match /screenings/{screeningId} {
+      allow get: if isValidId(screeningId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(screeningId)
+        && isValidScreening(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId))
+        && get(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(screeningId) && isOwner(existing().ownerId);
+    }
+
+    // --- /evaluations/{evaluationId}: Append-only evaluation runs ---
+    match /evaluations/{evaluationId} {
+      allow get: if isValidId(evaluationId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(evaluationId)
+        && isValidEvaluation(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(evaluationId) && isOwner(existing().ownerId);
+    }
+  }
+}
